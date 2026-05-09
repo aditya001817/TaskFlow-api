@@ -4,42 +4,6 @@ A production-grade REST API built with **Spring Boot 3**, **Spring Security (JWT
 
 ---
 
-## 📁 Project Structure
-
-```
-src/main/java/com/taskflow/
-├── TaskflowApplication.java        # Entry point
-├── config/
-│   ├── SecurityConfig.java         # Spring Security + CORS + filter chain
-│   └── SwaggerConfig.java          # OpenAPI 3 with bearer auth
-├── controller/
-│   ├── AuthController.java         # /api/v1/auth/**
-│   ├── TaskController.java         # /api/v1/tasks/**
-│   └── AdminController.java        # /api/v1/admin/users/** (admin only)
-├── dto/
-│   ├── request/                    # RegisterRequest, LoginRequest, TaskRequest, UpdateTaskRequest
-│   └── response/                   # ApiResponse, AuthResponse, TaskResponse, UserResponse, PageResponse
-├── entity/
-│   ├── User.java                   # Implements UserDetails; roles: USER, ADMIN
-│   └── Task.java                   # Status: TODO/IN_PROGRESS/DONE; Priority: LOW/MEDIUM/HIGH
-├── exception/
-│   ├── AppException.java           # Custom exception with HTTP status
-│   └── GlobalExceptionHandler.java # @RestControllerAdvice — handles all errors
-├── repository/
-│   ├── UserRepository.java
-│   └── TaskRepository.java         # JPQL with optional status/priority filtering
-├── security/
-│   ├── JwtTokenProvider.java       # Generate, validate, extract JWT
-│   ├── JwtAuthFilter.java          # OncePerRequestFilter — attaches auth to SecurityContext
-│   └── UserDetailsServiceImpl.java # Loads user from DB by email
-└── service/
-    ├── AuthService.java            # Register + login logic
-    ├── TaskService.java            # CRUD + ownership checks
-    └── UserService.java            # Admin user management
-```
-
----
-
 ## ✅ Features
 
 | Feature | Implementation |
