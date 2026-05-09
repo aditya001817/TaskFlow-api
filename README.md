@@ -57,18 +57,17 @@ project/
 ## ✅ Features Implemented
 
 ### Backend
-- ✅ User registration & login with **bcrypt** password hashing
-- ✅ **JWT** authentication (7-day expiry, auto-attach via axios interceptor)
-- ✅ **Role-based access control** — `user` and `admin` roles
-- ✅ Full **CRUD** for Tasks with pagination, filtering by status & priority
-- ✅ **Admin-only** user management (list, role toggle, deactivate)
-- ✅ **API versioning** — all routes under `/api/v1/`
-- ✅ **Input validation** via `express-validator`
-- ✅ **Swagger/OpenAPI 3.0** docs at `/api-docs`
-- ✅ **Rate limiting** (100 req / 15 min per IP)
-- ✅ Security headers via `helmet`
-- ✅ Global error handler with Mongoose error normalization
-- ✅ MongoDB with Mongoose (indexes, schema validation)
+|---|---|
+| User registration & login | `AuthService` + BCrypt (strength 12) |
+| JWT authentication | `JwtTokenProvider` + `JwtAuthFilter` |
+| Role-based access control | `SecurityConfig` + `@PreAuthorize` |
+| Task CRUD with ownership | `TaskService` — users own tasks, admins see all |
+| Input validation | `@Valid` + Jakarta Validation annotations |
+| API versioning | All routes under `/api/v1/` |
+| Swagger docs | SpringDoc OpenAPI at `/swagger-ui.html` |
+| Pagination & filtering | `Page<T>` with JPQL optional params |
+| Global error handling | `GlobalExceptionHandler` |
+| Docker + PostgreSQL | Multi-stage Dockerfile + Compose |
 
 ### Frontend
 - ✅ Register / Login forms with client-side validation
@@ -87,32 +86,33 @@ project/
 
 ## 🚀 Quick Start
 
-### Option 1 — Docker (Recommended)
+### Option 1 — Docker Compose (easiest)
 
 ```bash
-# 1. Clone and enter the project
-cd project
-
-# 2. Create backend .env from example
-cp backend/.env.example backend/.env
-# Edit JWT_SECRET in backend/.env
-
-# 3. Start everything
+# From the project root (where docker-compose.yml is):
 docker-compose up --build
 
-# App:     http://localhost:3000
-# API:     http://localhost:5000/api/v1
-# Swagger: http://localhost:5000/api-docs
+# Spring Boot API:  http://localhost:8080/api/v1
+# Swagger UI:       http://localhost:8080/swagger-ui.html
+# Frontend:         http://localhost:3000
 ```
 
 ### Option 2 — Local Development
 
-**Backend:**
+**Prerequisites:** Java 17+, Maven 3.9+, PostgreSQL running locally
+
 ```bash
-cd backend
-npm install
-cp .env.example .env    # Set MONGO_URI and JWT_SECRET
-npm run dev             # Starts on :5000
+# 1. Create the database
+psql -U postgres -c "CREATE DATABASE taskflow;"
+
+# 2. Run the backend
+cd springboot-backend
+mvn spring-boot:run
+# OR build and run the jar:
+mvn package -DskipTests && java -jar target/taskflow-backend-1.0.0.jar
+```
+
+The app auto-creates tables via `spring.jpa.hibernate.ddl-auto=update`.
 ```
 
 **Frontend:**
@@ -126,47 +126,52 @@ npm run dev             # Starts on :3000, proxies /api → :5000
 
 ## 📡 API Reference
 
-### Auth
-| Method | Endpoint             | Auth | Description        |
-|--------|----------------------|------|--------------------|
-| POST   | /api/v1/auth/register | ❌   | Register new user  |
-| POST   | /api/v1/auth/login    | ❌   | Login, get JWT     |
-| GET    | /api/v1/auth/me       | ✅   | Get current user   |
+### Auth (public)
+| Method | Endpoint                    | Body                        |
+|--------|-----------------------------|-----------------------------|
+| POST   | `/api/v1/auth/register`     | `{name, email, password}`   |
+| POST   | `/api/v1/auth/login`        | `{email, password}`         |
+| GET    | `/api/v1/auth/me`           | —                           |
 
-### Tasks
-| Method | Endpoint             | Auth | Description               |
-|--------|----------------------|------|---------------------------|
-| GET    | /api/v1/tasks        | ✅   | List tasks (paginated)    |
-| POST   | /api/v1/tasks        | ✅   | Create task               |
-| GET    | /api/v1/tasks/:id    | ✅   | Get single task           |
-| PUT    | /api/v1/tasks/:id    | ✅   | Update task               |
-| DELETE | /api/v1/tasks/:id    | ✅   | Delete task               |
+### Tasks (requires JWT)
+| Method | Endpoint                    | Notes                                      |
+|--------|-----------------------------|--------------------------------------------|
+| GET    | `/api/v1/tasks`             | `?status=todo&priority=high&page=1&size=10` |
+| POST   | `/api/v1/tasks`             | Create task                                |
+| GET    | `/api/v1/tasks/{id}`        | Users can only see own tasks               |
+| PUT    | `/api/v1/tasks/{id}`        | Partial update supported                   |
+| DELETE | `/api/v1/tasks/{id}`        | Owner or admin                             |
 
-### Users (Admin only)
-| Method | Endpoint                  | Auth       | Description        |
-|--------|---------------------------|------------|--------------------|
-| GET    | /api/v1/users             | ✅ Admin   | List all users     |
-| GET    | /api/v1/users/:id         | ✅ Admin   | Get user           |
-| PUT    | /api/v1/users/:id/role    | ✅ Admin   | Update role        |
-| DELETE | /api/v1/users/:id         | ✅ Admin   | Deactivate user    |
-
-**Query params for GET /tasks:** `status`, `priority`, `page`, `limit`
+### Admin — Users (requires ADMIN role)
+| Method | Endpoint                           | Notes           |
+|--------|------------------------------------|-----------------|
+| GET    | `/api/v1/admin/users`              | List all users  |
+| GET    | `/api/v1/admin/users/{id}`         | Single user     |
+| PUT    | `/api/v1/admin/users/{id}/role`    | `{role: "admin"}` |
+| DELETE | `/api/v1/admin/users/{id}`         | Deactivates user |
 
 ---
 
-## 🔐 Authentication
 
-Include the JWT in every protected request:
-```
-Authorization: Bearer <your_token_here>
+## 🔐 Using the JWT
+
+```bash
+# 1. Register
+curl -X POST http://localhost:8080/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Alice","email":"alice@example.com","password":"secret1"}'
+
+# 2. Use the token
+curl http://localhost:8080/api/v1/tasks \
+  -H "Authorization: Bearer <your_token>"
 ```
 
 ---
 
-## 🌱 Scalability Notes
+## 🌱 Key Design Decisions
 
-- **Modular MVC** structure makes adding new resources trivial (copy a controller/route/validator set)
-- **API versioning** (`/v1/`) allows introducing `/v2/` without breaking existing clients
-- MongoDB **indexes** on `{ createdBy, status }` for fast filtered queries
-- **Rate limiting** prevents abuse at the API gateway layer
-- Docker Compose can be extended with Redis for caching, or replaced by Kubernetes for production
+- **`User` implements `UserDetails`** — no separate adapter class needed; Spring Security works directly with the entity.
+- **Double RBAC protection** — routes locked in `SecurityConfig` AND `@PreAuthorize` on controllers.
+- **`PageResponse<T>` generic wrapper** — consistent paginated envelope across all list endpoints.
+- **JPQL optional filtering** — single query with nullable params avoids combinatorial repository methods.
+- **`@RestControllerAdvice`** — all exceptions centralized; controllers stay clean.
